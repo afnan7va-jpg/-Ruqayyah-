@@ -30,6 +30,16 @@ export function isPushSupported(): boolean {
   );
 }
 
+export function isIOSNonStandalone(): boolean {
+  if (typeof window === 'undefined') return false;
+  const ua = window.navigator.userAgent.toLowerCase();
+  const isIOS = /iphone|ipad|ipod/.test(ua);
+  const isStandalone =
+    window.matchMedia('(display-mode: standalone)').matches ||
+    (window.navigator as unknown as { standalone?: boolean }).standalone === true;
+  return isIOS && !isStandalone;
+}
+
 export function getNotificationPermission(): NotificationPermission | 'unsupported' {
   if (!isPushSupported()) return 'unsupported';
   return Notification.permission;
@@ -91,10 +101,25 @@ async function resolveVapidPublicKey(): Promise<string> {
   return data.vapidPublicKey;
 }
 
+function bytesEqual(a: Uint8Array, b: Uint8Array): boolean {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) {
+    if (a[i] !== b[i]) return false;
+  }
+  return true;
+}
+
 async function getReadyServiceWorker(): Promise<ServiceWorkerRegistration> {
   const existing = await navigator.serviceWorker.getRegistration('/');
-  if (existing) return existing;
-  return navigator.serviceWorker.ready;
+  if (existing?.active) return existing;
+
+  const readyPromise = navigator.serviceWorker.ready;
+  const timeoutPromise = new Promise<never>((_, reject) => {
+    window.setTimeout(() => {
+      reject(new Error('الخدمة الخلفية للتطبيق غير جاهزة بعد. أعد فتح التطبيق بالإنترنت ثم حاول مجدداً.'));
+    }, 10000);
+  });
+  return Promise.race([readyPromise, timeoutPromise]);
 }
 
 export async function getActivePushSubscription(): Promise<PushSubscription | null> {
@@ -140,11 +165,19 @@ export async function subscribeAndSyncPush(
     user.getIdToken(true),
   ]);
 
+  const expectedKeyBytes = urlBase64ToUint8Array(vapidPublicKey);
   let subscription = await reg.pushManager.getSubscription();
+  if (subscription?.options?.applicationServerKey) {
+    const existingKeyBytes = new Uint8Array(subscription.options.applicationServerKey);
+    if (!bytesEqual(existingKeyBytes, expectedKeyBytes)) {
+      await subscription.unsubscribe().catch(() => {});
+      subscription = null;
+    }
+  }
   if (!subscription) {
     subscription = await reg.pushManager.subscribe({
       userVisibleOnly: true,
-      applicationServerKey: urlBase64ToUint8Array(vapidPublicKey),
+      applicationServerKey: expectedKeyBytes,
     });
   }
 
@@ -164,15 +197,23 @@ export async function subscribeAndSyncPush(
     },
   };
 
-  const res = await fetch(`${baseUrl}/api/push/subscribe`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${idToken}`,
-    },
-    body: JSON.stringify(payload),
-  });
+  let res: Response;
+  try {
+    res = await fetch(`${baseUrl}/api/push/subscribe`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${idToken}`,
+      },
+      body: JSON.stringify(payload),
+    });
+  } catch {
+    throw new Error('تعذر الاتصال بخادم الإشعارات (تحقق من إعدادات CORS واتصال الإنترنت).');
+  }
 
+  if (res.status === 401) {
+    throw new Error('انتهت جلسة تسجيل الدخول. سجّل الدخول مرة أخرى ثم أعد المحاولة.');
+  }
   if (!res.ok) {
     throw new Error('تعذر حفظ اشتراك الإشعارات على الخادم.');
   }
@@ -259,24 +300,54 @@ export async function unsubscribeAndSyncPush(user: User | null): Promise<void> {
 /**
  * Triggers a real immediate test push notification from the Cloudflare Worker to this device.
  */
-export async function sendTestPush(user: User): Promise<{ ok: boolean; sent: number }> {
+export interface TestPushResponse {
+  ok: boolean;
+  sent: number;
+  removed?: number;
+  failed?: number;
+  lastStatus?: number | null;
+}
+
+export async function sendTestPush(user: User): Promise<TestPushResponse> {
   const baseUrl = getWorkerBaseUrl();
   if (!baseUrl) {
     throw new Error('لم يتم ضبط رابط خادم الإشعارات بعد.');
   }
   const idToken = await user.getIdToken();
-  const res = await fetch(`${baseUrl}/api/push/test`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${idToken}`,
-    },
-    body: JSON.stringify({ deviceId: getOrCreateDeviceId() }),
-  });
-
-  if (!res.ok) {
-    throw new Error('تعذر إرسال إشعار الاختبار. تأكد من تفعيل الاشتراك ونشر الخادم.');
+  let res: Response;
+  try {
+    res = await fetch(`${baseUrl}/api/push/test`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${idToken}`,
+      },
+      body: JSON.stringify({ deviceId: getOrCreateDeviceId() }),
+    });
+  } catch {
+    throw new Error('تعذر الاتصال بخادم الإشعارات (تحقق من إعدادات CORS أو الاتصال).');
   }
-  const data = (await res.json()) as { ok?: boolean; sent?: number };
-  return { ok: Boolean(data.ok), sent: Number(data.sent ?? 0) };
+
+  if (res.status === 401) {
+    throw new Error('انتهت جلسة تسجيل الدخول. سجّل الدخول مرة أخرى.');
+  }
+  if (res.status === 404) {
+    throw new Error('لا يوجد اشتراك مسجّل لهذا الجهاز بعد. اضغط «تفعيل إشعارات هذا الجهاز» أولاً.');
+  }
+
+  const data = (await res.json().catch(() => ({}))) as Partial<TestPushResponse>;
+  if (!res.ok) {
+    throw new Error(
+      data.lastStatus
+        ? `رفضت خدمة الإشعارات الإرسال (رمز ${data.lastStatus}).`
+        : 'تعذر إرسال الإشعار التجريبي. تأكد من تفعيل الاشتراك ونشر الخادم.',
+    );
+  }
+  return {
+    ok: Boolean(data.ok),
+    sent: Number(data.sent ?? 0),
+    removed: Number(data.removed ?? 0),
+    failed: Number(data.failed ?? 0),
+    lastStatus: data.lastStatus ?? null,
+  };
 }

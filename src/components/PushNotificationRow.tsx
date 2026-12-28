@@ -1,10 +1,11 @@
 import React, { useEffect, useState } from 'react';
-import { signInWithPopup, User } from 'firebase/auth';
+import { signInWithPopup, signInWithRedirect, User } from 'firebase/auth';
 import { BellOff, BellRing, Loader2, LogIn, Send } from 'lucide-react';
 import { auth, googleProvider } from '../lib/firebase';
 import {
   getActivePushSubscription,
   getNotificationPermission,
+  isIOSNonStandalone,
   isPushSupported,
   isPushWorkerConfigured,
   sendTestPush,
@@ -25,6 +26,7 @@ export const PushNotificationRow: React.FC<PushNotificationRowProps> = ({
   onUpdateSettings,
 }) => {
   const [supported] = useState(() => isPushSupported());
+  const [iosNeedsInstall] = useState(() => isIOSNonStandalone());
   const [workerConfigured] = useState(() => isPushWorkerConfigured());
   const [permission, setPermission] = useState<NotificationPermission | 'unsupported'>(() =>
     getNotificationPermission(),
@@ -51,8 +53,21 @@ export const PushNotificationRow: React.FC<PushNotificationRowProps> = ({
     setFeedback(null);
     try {
       await signInWithPopup(auth, googleProvider);
-    } catch {
-      setFeedback({ kind: 'err', text: 'تعذر تسجيل الدخول. حاول مرة أخرى.' });
+    } catch (err) {
+      const code =
+        err && typeof err === 'object' && 'code' in err ? String((err as { code: unknown }).code) : '';
+      if (
+        code === 'auth/popup-blocked' ||
+        code === 'auth/operation-not-supported-in-this-environment'
+      ) {
+        try {
+          await signInWithRedirect(auth, googleProvider);
+          return;
+        } catch {
+          // Fall through to generic message
+        }
+      }
+      setFeedback({ kind: 'err', text: 'تعذر تسجيل الدخول. تأكد من السماح بالنوافذ وحاول مرة أخرى.' });
     } finally {
       setBusy(null);
     }
@@ -103,12 +118,12 @@ export const PushNotificationRow: React.FC<PushNotificationRowProps> = ({
     try {
       const res = await sendTestPush(user);
       if (res.ok) {
-        setFeedback({ kind: 'ok', text: 'تم إرسال إشعار اختبار عبر الخادم.' });
+        setFeedback({ kind: 'ok', text: 'تم إرسال الإشعار التجريبي بنجاح من الخادم.' });
       } else {
-        setFeedback({ kind: 'err', text: 'لم يُقبل إشعار الاختبار من خدمة الإشعارات.' });
+        setFeedback({ kind: 'err', text: 'لم يُقبل الإشعار التجريبي من خدمة الإشعارات.' });
       }
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'تعذر إرسال إشعار الاختبار.';
+      const msg = err instanceof Error ? err.message : 'تعذر إرسال الإشعار التجريبي.';
       setFeedback({ kind: 'err', text: msg });
     } finally {
       setBusy(null);
@@ -132,13 +147,17 @@ export const PushNotificationRow: React.FC<PushNotificationRowProps> = ({
             </p>
             <p className="text-xs mt-0.5 leading-snug text-[var(--text-secondary)]">
               {!supported
-                ? 'المتصفح الحالي لا يدعم إشعارات الويب'
+                ? iosNeedsInstall
+                  ? 'لتفعيل الإشعارات على iPhone: اضغط مشاركة ثم إضافة إلى الصفحة الرئيسية وافتح التطبيق منها'
+                  : 'المتصفح الحالي لا يدعم إشعارات الويب'
                 : !workerConfigured
-                  ? 'بانتظار ربط رابط Cloudflare Worker'
+                  ? 'غير مفعّلة بعد — تحتاج ربط خدمة الإشعارات أولاً'
                   : permission === 'denied'
                     ? 'إذن الإشعارات مرفوض من إعدادات الجهاز'
                     : isSubscribed
-                      ? 'مفعّلة حتى عند إغلاق التطبيق'
+                      ? settings.dailyReminderEnabled
+                        ? 'مفعّلة حتى عند إغلاق التطبيق'
+                        : 'الجهاز مشترك، لكن التنبيه اليومي متوقف حالياً'
                       : 'تصلك في مواعيد الصباح والمساء حتى عند إغلاق التطبيق'}
             </p>
           </div>
@@ -188,7 +207,7 @@ export const PushNotificationRow: React.FC<PushNotificationRowProps> = ({
                 ) : (
                   <Send className="w-3.5 h-3.5" />
                 )}
-                <span>اختبار إشعار</span>
+                <span>إرسال إشعار تجريبي</span>
               </button>
 
               <button

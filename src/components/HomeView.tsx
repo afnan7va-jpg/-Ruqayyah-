@@ -119,7 +119,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
           </div>
 
           {/* 2. Full-width Section Artwork with real hand-painted watercolor effect hugging the outer edges */}
-          <div className="w-[calc(100%+2.5rem)] sm:w-[calc(100%+3rem)] -mx-5 sm:-mx-6 aspect-square max-h-[500px] relative flex items-center justify-center">
+          <div className="w-[calc(100%+3rem)] -mx-6 sm:w-[calc(100%+3.5rem)] sm:-mx-7 aspect-square max-h-[380px] sm:max-h-[460px] relative flex items-center justify-center">
             <img
               src={isQuranActive ? QURAN_ART : SUNNAH_ART}
               alt={

@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Download } from 'lucide-react';
 import { usePWAInstall } from '../hooks/usePWAInstall';
 
@@ -40,9 +41,9 @@ export const PWAInstallButton: React.FC = () => {
         </button>
       </div>
 
-      {showIOSGuide && (
+      {showIOSGuide && typeof document !== 'undefined' && createPortal(
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 backdrop-blur-sm p-5"
+          className="fixed inset-0 z-[999] flex items-center justify-center bg-black/45 backdrop-blur-sm p-5"
           onClick={() => setShowIOSGuide(false)}
         >
           <div
@@ -64,7 +65,8 @@ export const PWAInstallButton: React.FC = () => {
               تم
             </button>
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
     </section>
   );

@@ -26,7 +26,7 @@ export const CompletionView: React.FC<CompletionViewProps> = ({
       : 100;
 
   return (
-    <div className="relative min-h-[100dvh] bg-[var(--bg-app)] flex flex-col items-center justify-center px-5 sm:px-6 py-8 pt-safe pb-safe overflow-hidden animate-calm-in">
+    <div className="relative min-h-[100svh] sm:min-h-[100dvh] bg-[var(--bg-app)] flex flex-col items-center justify-center px-5 sm:px-6 py-8 pt-safe pb-safe overflow-hidden animate-calm-in">
       {/* Luminous iOS 2027 atmospheric pastel washes */}
       <div
         aria-hidden="true"

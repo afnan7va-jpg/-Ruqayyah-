@@ -9,9 +9,9 @@ crons = ["* * * * *"]
 [vars]
 FIREBASE_PROJECT_ID = "ruqayyah-abf99"
 # Comma-separated list of allowed frontend origins (no wildcard '*' on authenticated endpoints)
-ALLOWED_ORIGINS = "https://ruqayyah.afnan7va.workers.dev"
+ALLOWED_ORIGINS = "https://ruqayyah-abf99.web.app,https://ruqayyah-abf99.firebaseapp.com"
 # Contact URI required by VAPID (mailto:your-email@example.com or https://your-domain)
-VAPID_SUBJECT = "https://ruqayyah.afnan7va.workers.dev"
+VAPID_SUBJECT = "https://ruqayyah-abf99.web.app"
 
 [[d1_databases]]
 binding = "DB"

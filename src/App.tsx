@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { onAuthStateChanged, User } from 'firebase/auth';
+import { getRedirectResult, onAuthStateChanged, User } from 'firebase/auth';
 import {
   QURAN_RUQYAH,
   RuqyahItem,
@@ -87,9 +87,10 @@ export default function App() {
   const latestSettingsRef = useRef<UserSettings>(settings);
   latestSettingsRef.current = settings;
 
-  // Initialize local device id and test Firestore connection on boot
+  // Initialize local device id, settle any mobile redirect sign-in, and test Firestore connection on boot
   useEffect(() => {
     getOrCreateDeviceId();
+    void getRedirectResult(auth).catch(() => {});
     void testConnection();
   }, []);
 
@@ -534,7 +535,13 @@ export default function App() {
   const showBottomNav = !showOnboarding && view !== 'reader' && view !== 'completion';
 
   return (
-    <div className="min-h-[100dvh] bg-[var(--bg-app)] text-[var(--text-primary)] transition-colors duration-300">
+    <div className="min-h-[100svh] sm:min-h-[100dvh] bg-[var(--bg-app)] text-[var(--text-primary)] transition-colors duration-300">
+      {showBottomNav && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none fixed top-0 left-0 right-0 z-30 h-[env(safe-area-inset-top,0px)] bg-[var(--bg-app)]/85 backdrop-blur-md"
+        />
+      )}
       {showOnboarding && <OnboardingView onContinue={handleCompleteOnboarding} />}
       {view === 'home' && (
         <HomeView

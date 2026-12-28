@@ -104,16 +104,19 @@ html {
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  -webkit-tap-highlight-color: transparent;
   text-size-adjust: 100%;
-  overflow-x: hidden;
+  overflow-x: clip;
 }
 
 body {
   background-color: var(--bg-app);
   color: var(--text-primary);
   margin: 0;
+  min-height: 100vh;
+  min-height: 100svh;
   min-height: 100dvh;
-  overflow-x: hidden;
+  overflow-x: clip;
   transition: background-color 280ms ease, color 280ms ease;
 }
 
@@ -140,6 +143,10 @@ body {
 
 .pb-safe {
   padding-bottom: max(env(safe-area-inset-bottom, 0px), 8px);
+}
+
+.pb-sheet-safe {
+  padding-bottom: max(calc(env(safe-area-inset-bottom, 0px) + 16px), 24px);
 }
 
 .pb-nav-safe {
@@ -272,12 +279,12 @@ body {
   }
   to {
     opacity: 1;
-    transform: translateY(0);
+    transform: none;
   }
 }
 
 .animate-calm-in {
-  animation: calmFadeIn 320ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: calmFadeIn 320ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 
 /* Subtle scrollbar hiding for horizontal carousels & scroll wheel pickers */

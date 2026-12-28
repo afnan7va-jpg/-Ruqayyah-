@@ -26,7 +26,7 @@ export const OnboardingView: React.FC<OnboardingViewProps> = ({ onContinue }) =>
 
   return (
     <div
-      className={`fixed inset-0 z-50 min-h-[100dvh] bg-[var(--bg-app)] flex flex-col items-center justify-between px-6 pt-safe pb-safe overflow-hidden transition-opacity duration-600 ease-out ${
+      className={`fixed inset-0 z-[110] bg-[var(--bg-app)] flex flex-col items-center justify-between px-6 pt-safe pb-safe overflow-hidden transition-opacity duration-600 ease-out ${
         fadingOut ? 'opacity-0 pointer-events-none' : 'opacity-100'
       }`}
       aria-label="الرقية الشرعية"

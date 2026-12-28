@@ -293,7 +293,7 @@ export async function sendWebPush(
       Authorization: `vapid t=${jwt}, k=${vapidPublicKey}`,
       'Content-Encoding': 'aes128gcm',
       'Content-Type': 'application/octet-stream',
-      TTL: '600',
+      TTL: '3600',
       Urgency: 'normal',
     },
     body: bodyBytes,

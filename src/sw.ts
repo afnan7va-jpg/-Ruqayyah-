@@ -17,8 +17,37 @@ declare const self: ServiceWorkerGlobalScope & {
 const NOTIFICATION_TITLE = 'الرقية الشرعية';
 const NOTIFICATION_BODY = 'حان وقت رقيتك، توكل على الله وابدأ.';
 
-// Preserve auto-update & silent offline precaching identical to previous generateSW config
-self.skipWaiting();
+const STATIC_ASSETS_CACHE = 'ruqyah-static-assets';
+const HERO_ARTWORKS = [
+  '/assets/aistudio/__________________________Ndzi_f2076740.png',
+  '/assets/aistudio/_______________________________ab0e78de.png',
+];
+
+// Preserve auto-update & silent offline precaching with WebKit-safe install lifecycle
+self.addEventListener('install', () => {
+  void self.skipWaiting();
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    (async () => {
+      try {
+        const cache = await caches.open(STATIC_ASSETS_CACHE);
+        await Promise.allSettled(
+          HERO_ARTWORKS.map(async (url) => {
+            const existing = await cache.match(url);
+            if (!existing) {
+              await cache.add(url);
+            }
+          }),
+        );
+      } catch {
+        // Never block activation if artwork warm-caching fails on poor connections
+      }
+    })(),
+  );
+});
+
 clientsClaim();
 cleanupOutdatedCaches();
 precacheAndRoute(self.__WB_MANIFEST);
@@ -80,7 +109,12 @@ self.addEventListener('push', (event: PushEvent) => {
     }
   }
 
-  const tag = dateKey ? `ruqyah-${slot}-${dateKey}` : `ruqyah-${slot}`;
+  const tag =
+    slot === 'test'
+      ? `ruqyah-test-${Date.now()}`
+      : dateKey
+        ? `ruqyah-${slot}-${dateKey}`
+        : `ruqyah-${slot}`;
 
   const showPromise = self.registration.showNotification(NOTIFICATION_TITLE, {
     body: NOTIFICATION_BODY,

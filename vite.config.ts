@@ -15,15 +15,7 @@ export default defineConfig(() => {
         srcDir: 'src',
         filename: 'sw.ts',
         registerType: 'autoUpdate',
-        includeAssets: [
-          'favicon-32x32.png',
-          'apple-touch-icon.png',
-          'flower-icon.png',
-          'watercolor-wash-mask-lg.png',
-          'pwa-192x192.png',
-          'pwa-512x512.png',
-          'pwa-maskable-512x512.png',
-        ],
+        includeAssets: [],
         manifest: {
           id: '/',
           name: 'الرقية الشرعية',
@@ -59,8 +51,15 @@ export default defineConfig(() => {
           ],
         },
         injectManifest: {
-          globPatterns: ['**/*.{js,css,html,ico,png,jpg,jpeg,svg,webp,woff,woff2}'],
-          maximumFileSizeToCacheInBytes: 12 * 1024 * 1024,
+          globPatterns: [
+            'index.html',
+            'favicon-32x32.png',
+            'apple-touch-icon.png',
+            'flower-icon.png',
+            'watercolor-wash-mask-lg.png',
+            'assets/*.{js,css,woff,woff2}',
+          ],
+          maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
         },
         devOptions: {
           enabled: false,

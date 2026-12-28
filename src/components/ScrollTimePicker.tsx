@@ -1,7 +1,8 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 
-const ITEM_HEIGHT = 44;
+const ITEM_HEIGHT = 40;
 const VISIBLE_COUNT = 5;
 const WHEEL_HEIGHT = ITEM_HEIGHT * VISIBLE_COUNT;
 const SPACER_HEIGHT = ITEM_HEIGHT * 2;
@@ -71,24 +72,32 @@ function WheelColumn<T extends string | number>({
   const scrollerRef = useRef<HTMLDivElement>(null);
   const scrollTimerRef = useRef<number | null>(null);
   const isProgrammaticRef = useRef(false);
+  const hasMountedRef = useRef(false);
+  const lastReportedRef = useRef<T>(value);
 
   const selectedIndex = useMemo(
     () => Math.max(0, items.indexOf(value)),
     [items, value],
   );
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const el = scrollerRef.current;
     if (!el) return;
+    if (hasMountedRef.current && value === lastReportedRef.current) {
+      return;
+    }
     const targetTop = selectedIndex * ITEM_HEIGHT;
+    hasMountedRef.current = true;
+    lastReportedRef.current = value;
     if (Math.abs(el.scrollTop - targetTop) > 2) {
       isProgrammaticRef.current = true;
-      el.scrollTo({ top: targetTop, behavior: 'auto' });
-      window.setTimeout(() => {
+      el.scrollTop = targetTop;
+      const timer = window.setTimeout(() => {
         isProgrammaticRef.current = false;
-      }, 80);
+      }, 60);
+      return () => window.clearTimeout(timer);
     }
-  }, [selectedIndex]);
+  }, [selectedIndex, value]);
 
   useEffect(() => {
     return () => {
@@ -110,9 +119,10 @@ function WheelColumn<T extends string | number>({
       const idx = Math.max(0, Math.min(items.length - 1, Math.round(el.scrollTop / ITEM_HEIGHT)));
       const next = items[idx];
       if (next !== value) {
+        lastReportedRef.current = next;
         onChange(next);
       }
-    }, 70);
+    }, 60);
   }, [items, value, onChange]);
 
   const handleSelectItem = (idx: number) => {
@@ -126,6 +136,7 @@ function WheelColumn<T extends string | number>({
       }, 280);
     }
     if (next !== value) {
+      lastReportedRef.current = next;
       onChange(next);
     }
   };
@@ -137,7 +148,7 @@ function WheelColumn<T extends string | number>({
         onScroll={handleScroll}
         role="listbox"
         aria-label={ariaLabel}
-        className="h-full overflow-y-auto snap-y snap-mandatory no-scrollbar wheel-fade-mask overscroll-contain touch-pan-y"
+        className="h-full overflow-y-auto overscroll-y-contain snap-y snap-mandatory no-scrollbar wheel-fade-mask touch-pan-y"
       >
         <div style={{ height: SPACER_HEIGHT }} aria-hidden="true" />
         {items.map((item, idx) => {
@@ -200,12 +211,12 @@ export const ScrollTimePicker: React.FC<ScrollTimePickerProps> = ({
         renderLabel={(h) => String(h)}
         activeTextClass={accent.text}
         ariaLabel="الساعة"
-        widthClass="w-20"
+        widthClass="flex-1 min-w-0"
       />
 
       <span
         aria-hidden="true"
-        className={`relative z-10 text-xl font-bold pb-0.5 select-none ${accent.text}`}
+        className={`relative z-10 text-xl font-bold pb-0.5 select-none shrink-0 ${accent.text}`}
       >
         :
       </span>
@@ -217,7 +228,7 @@ export const ScrollTimePicker: React.FC<ScrollTimePickerProps> = ({
         renderLabel={(m) => String(m).padStart(2, '0')}
         activeTextClass={accent.text}
         ariaLabel="الدقيقة"
-        widthClass="w-20"
+        widthClass="flex-1 min-w-0"
       />
 
       <WheelColumn
@@ -227,7 +238,7 @@ export const ScrollTimePicker: React.FC<ScrollTimePickerProps> = ({
         renderLabel={(p) => (p === 'AM' ? 'ص' : 'م')}
         activeTextClass={accent.text}
         ariaLabel="صباحاً أو مساءً"
-        widthClass="w-16"
+        widthClass="w-16 shrink-0"
       />
     </div>
   );
@@ -259,25 +270,43 @@ export const TimePickerSheet: React.FC<TimePickerSheetProps> = ({
     }
   }, [open, value]);
 
-  if (!open) return null;
+  // Keep background overscroll calm without mutating <html> overflow (which collapses fixed sheets on iOS standalone PWA)
+  useEffect(() => {
+    if (!open || typeof document === 'undefined') return;
+    const prevBodyOverscroll = document.body.style.overscrollBehavior;
+    document.body.style.overscrollBehavior = 'none';
+    return () => {
+      document.body.style.overscrollBehavior = prevBodyOverscroll;
+    };
+  }, [open]);
 
-  return (
+  if (!open || typeof document === 'undefined') return null;
+
+  return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/45 backdrop-blur-sm p-0 sm:p-5"
+      className="fixed inset-0 z-[999] flex items-end sm:items-center justify-center bg-black/45 backdrop-blur-sm p-0 sm:p-5 overscroll-none"
       onClick={onClose}
+      onTouchMove={(e) => {
+        if (e.target === e.currentTarget) {
+          e.preventDefault();
+        }
+      }}
     >
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-md rounded-t-[36px] sm:rounded-[36px] bg-[var(--bg-card)] border border-[var(--border-subtle)] p-6 pb-safe space-y-5 shadow-[0_-12px_40px_rgba(0,0,0,0.2)] animate-calm-in"
+        className="w-full max-w-md max-h-[85svh] overflow-y-auto overscroll-contain rounded-t-[32px] sm:rounded-[32px] bg-[var(--bg-card)] border border-[var(--border-subtle)] px-5 pt-3.5 pb-sheet-safe space-y-4 shadow-[0_-12px_40px_rgba(0,0,0,0.2)]"
       >
         <div
           aria-hidden="true"
-          className="w-11 h-1.5 rounded-full bg-[#E3E7F0] dark:bg-white/20 mx-auto -mt-1 sm:hidden"
+          className="w-10 h-1 rounded-full bg-[#DCE1EC] dark:bg-white/20 mx-auto sm:hidden"
         />
 
         <div className="flex items-center justify-between gap-3">
-          <div>
-            <h3 className={`font-display text-xl font-bold ${accent.text}`}>{title}</h3>
+          <div className="min-w-0">
+            <h3 className={`font-display text-xl font-bold truncate ${accent.text}`}>{title}</h3>
             <p className="text-xs mt-0.5 tabular-nums text-[var(--text-secondary)]">
               <span dir="ltr">{formatArabicTime12(draft)}</span>
             </p>
@@ -286,7 +315,7 @@ export const TimePickerSheet: React.FC<TimePickerSheetProps> = ({
             type="button"
             onClick={onClose}
             aria-label="إغلاق"
-            className="w-10 h-10 rounded-full bg-[var(--bg-secondary)] text-[var(--text-secondary)] flex items-center justify-center active:scale-95 transition-transform cursor-pointer"
+            className="w-10 h-10 rounded-full bg-[var(--bg-secondary)] text-[var(--text-secondary)] flex items-center justify-center active:scale-95 transition-transform cursor-pointer shrink-0"
           >
             <X className="w-4 h-4" />
           </button>
@@ -294,26 +323,27 @@ export const TimePickerSheet: React.FC<TimePickerSheetProps> = ({
 
         <ScrollTimePicker value={draft} onChange={setDraft} accentVariant={accentVariant} />
 
-        <div className="flex items-center gap-3 pt-1">
+        <div className="flex items-center gap-3 pt-0.5">
           <button
             type="button"
             onClick={() => {
               onSave(draft);
               onClose();
             }}
-            className={`flex-1 h-[50px] rounded-full text-sm font-bold active:scale-[0.98] transition-transform cursor-pointer ${accent.buttonBg}`}
+            className={`flex-1 h-[48px] rounded-full text-sm font-bold active:scale-[0.98] transition-transform cursor-pointer ${accent.buttonBg}`}
           >
             حفظ الوقت
           </button>
           <button
             type="button"
             onClick={onClose}
-            className="h-[50px] px-6 rounded-full bg-[var(--bg-secondary)] text-[var(--text-primary)] text-sm font-semibold active:scale-[0.98] transition-transform cursor-pointer"
+            className="h-[48px] px-6 rounded-full bg-[var(--bg-secondary)] text-[var(--text-primary)] text-sm font-semibold active:scale-[0.98] transition-transform cursor-pointer shrink-0"
           >
             إلغاء
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 };

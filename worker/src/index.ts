@@ -33,12 +33,14 @@ interface SubRow {
 
 function getCorsHeaders(request: Request, env: Env): HeadersInit {
   const origin = request.headers.get('Origin') || '';
+  const normalizedOrigin = origin.replace(/\/+$/, '');
   const allowedList = (env.ALLOWED_ORIGINS || '')
     .split(',')
-    .map((o) => o.trim())
+    .map((o) => o.trim().replace(/\/+$/, ''))
     .filter(Boolean);
 
-  const allowOrigin = origin && allowedList.includes(origin) ? origin : '';
+  const allowOrigin =
+    normalizedOrigin && allowedList.includes(normalizedOrigin) ? origin : '';
   const headers: Record<string, string> = {
     'Access-Control-Allow-Methods': 'GET, POST, PATCH, DELETE, OPTIONS',
     'Access-Control-Allow-Headers': 'Authorization, Content-Type',
@@ -321,6 +323,8 @@ export default {
 
         let sent = 0;
         let removed = 0;
+        let failed = 0;
+        let lastStatus: number | null = null;
         for (const sub of rows) {
           const outcome = await sendWebPush(
             { endpoint: sub.endpoint, p256dh: sub.p256dh, auth: sub.auth },
@@ -332,19 +336,27 @@ export default {
             },
             env.VAPID_PUBLIC_KEY,
             env.VAPID_PRIVATE_KEY,
-            env.VAPID_SUBJECT || 'mailto:admin@example.com',
+            env.VAPID_SUBJECT || 'https://ruqayyah-abf99.web.app',
           );
           if (outcome.ok) {
             sent++;
-          } else if (outcome.expired) {
-            await env.DB.prepare('DELETE FROM push_subscriptions WHERE id = ?')
-              .bind(sub.id)
-              .run();
-            removed++;
+          } else {
+            failed++;
+            lastStatus = outcome.status;
+            if (outcome.expired) {
+              await env.DB.prepare('DELETE FROM push_subscriptions WHERE id = ?')
+                .bind(sub.id)
+                .run();
+              removed++;
+            }
           }
         }
 
-        return jsonResponse({ ok: sent > 0, sent, removed }, sent > 0 ? 200 : 502, cors);
+        return jsonResponse(
+          { ok: sent > 0, sent, removed, failed, lastStatus },
+          sent > 0 ? 200 : 502,
+          cors,
+        );
       }
 
       return jsonResponse({ error: 'Not found' }, 404, cors);

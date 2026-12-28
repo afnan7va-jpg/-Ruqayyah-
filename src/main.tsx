@@ -13,6 +13,14 @@ if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
           onOfflineReady() {
             // App shell, Ruqyah texts, and artworks are cached for offline reading
           },
+          onRegisteredSW(_swUrl, registration) {
+            if (!registration) return;
+            document.addEventListener('visibilitychange', () => {
+              if (document.visibilityState === 'visible' && navigator.onLine) {
+                void registration.update().catch(() => {});
+              }
+            });
+          },
         });
       })
       .catch(() => {});

@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Bookmark, Check, ChevronLeft, ChevronRight, X } from 'lucide-react';
 import {
   QURAN_OPENING,
@@ -77,9 +78,9 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
   if (!item) return null;
 
   return (
-    <div className="min-h-[100dvh] bg-[var(--bg-app)] flex flex-col justify-between pb-safe animate-calm-in">
+    <div className="min-h-[100svh] sm:min-h-[100dvh] bg-[var(--bg-app)] flex flex-col justify-between pb-safe animate-calm-in">
       {/* Clean native iOS top bar: Back | Title | Single أ Font Size Cycle Button */}
-      <header className="sticky top-0 z-20 ios-glass-bar border-t-0 border-b border-[var(--border-subtle)] pt-safe">
+      <header className="sticky top-0 z-30 ios-glass-bar border-t-0 border-b border-[var(--border-subtle)] pt-safe">
         <div className="max-w-3xl mx-auto px-4 h-[54px] grid grid-cols-3 items-center">
           {/* Start (Right in RTL): Back */}
           <div className="flex items-center justify-start">
@@ -194,14 +195,20 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
       </footer>
 
       {/* Frosted iOS bottom sheet listing all Ruqyah positions with read checks & current stop marker */}
-      {showIndexSheet && (
+      {showIndexSheet && typeof document !== 'undefined' && createPortal(
         <div
-          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/40 backdrop-blur-sm p-0 sm:p-5"
+          className="fixed inset-0 z-[999] flex items-end sm:items-center justify-center bg-black/40 backdrop-blur-sm p-0 sm:p-5 overscroll-none"
           onClick={() => setShowIndexSheet(false)}
+          onTouchMove={(e) => {
+            if (e.target === e.currentTarget) e.preventDefault();
+          }}
         >
           <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="مواضع الرقية"
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md max-h-[78dvh] rounded-t-[34px] sm:rounded-[34px] bg-[var(--bg-card)] border border-[var(--border-subtle)] flex flex-col overflow-hidden pb-safe shadow-[0_-12px_40px_rgba(0,0,0,0.18)] animate-calm-in"
+            className="w-full max-w-md max-h-[78svh] rounded-t-[32px] sm:rounded-[32px] bg-[var(--bg-card)] border border-[var(--border-subtle)] flex flex-col overflow-hidden pb-sheet-safe shadow-[0_-12px_40px_rgba(0,0,0,0.18)]"
           >
             <div className="px-5 pt-4 pb-3 border-b border-[var(--border-subtle)] flex items-center justify-between gap-3 shrink-0">
               <div className="min-w-0">
@@ -289,7 +296,8 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
               })}
             </div>
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
     </div>
   );
