@@ -1,0 +1,248 @@
+{
+  "entities": {
+    "UserProfileSettings": {
+      "title": "UserProfileSettings",
+      "description": "User preferences and reading configuration stored per authenticated user without PII.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owner.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Optional non-PII display label.",
+          "maxLength": 80
+        },
+        "themeMode": {
+          "type": "string",
+          "enum": ["light", "dark", "system"],
+          "description": "Preferred visual theme mode."
+        },
+        "dayNightOverride": {
+          "type": "string",
+          "enum": ["auto", "morning", "evening"],
+          "description": "Glass morning/evening toggle selection."
+        },
+        "fontSize": {
+          "type": "number",
+          "description": "Reading text font size in pixels (20 to 38)."
+        },
+        "hapticsEnabled": {
+          "type": "boolean",
+          "description": "Enable subtle vibration feedback on counters and swipes."
+        },
+        "reducedMotion": {
+          "type": "boolean",
+          "description": "Reduce UI transitions and card motion."
+        },
+        "calmMode": {
+          "type": "boolean",
+          "description": "Hide helper controls in the reader by default."
+        },
+        "dailyReminderEnabled": {
+          "type": "boolean",
+          "description": "Enable morning and evening reminder schedule."
+        },
+        "morningReminderTime": {
+          "type": "string",
+          "description": "Morning reminder time in HH:MM format.",
+          "maxLength": 5,
+          "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+        },
+        "eveningReminderTime": {
+          "type": "string",
+          "description": "Evening reminder time in HH:MM format.",
+          "maxLength": 5,
+          "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+        },
+        "quietHoursStart": {
+          "type": "string",
+          "description": "Quiet hours start time in HH:MM format.",
+          "maxLength": 5,
+          "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+        },
+        "quietHoursEnd": {
+          "type": "string",
+          "description": "Quiet hours end time in HH:MM format.",
+          "maxLength": 5,
+          "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last update timestamp."
+        }
+      },
+      "required": [
+        "ownerId",
+        "themeMode",
+        "dayNightOverride",
+        "fontSize",
+        "hapticsEnabled",
+        "reducedMotion",
+        "calmMode",
+        "dailyReminderEnabled",
+        "morningReminderTime",
+        "eveningReminderTime",
+        "quietHoursStart",
+        "quietHoursEnd",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SectionProgress": {
+      "title": "SectionProgress",
+      "description": "Independent reading session progress for either Quran or Sunnah Ruqyah.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "section": {
+          "type": "string",
+          "enum": ["quran", "sunnah"]
+        },
+        "currentIndex": {
+          "type": "integer",
+          "description": "Current card index within section."
+        },
+        "completedIds": {
+          "type": "array",
+          "description": "Bounded list of completed Ruqyah item IDs."
+        },
+        "skippedIds": {
+          "type": "array",
+          "description": "Bounded list of skipped Ruqyah item IDs."
+        },
+        "totalItems": {
+          "type": "integer",
+          "description": "Total number of items in the section."
+        },
+        "isCompleted": {
+          "type": "boolean",
+          "description": "Whether the current session reached completion."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "section",
+        "currentIndex",
+        "completedIds",
+        "skippedIds",
+        "totalItems",
+        "isCompleted",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "FavoriteItem": {
+      "title": "FavoriteItem",
+      "description": "A bookmarked Ruqyah ayah or narration.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "itemId": {
+          "type": "string",
+          "maxLength": 32,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "section": {
+          "type": "string",
+          "enum": ["quran", "sunnah"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "itemId", "section", "createdAt"]
+    },
+    "ReadingSessionRecord": {
+      "title": "ReadingSessionRecord",
+      "description": "Immutable completed reading session record for history tracking.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "section": {
+          "type": "string",
+          "enum": ["quran", "sunnah"]
+        },
+        "readCount": {
+          "type": "integer"
+        },
+        "skippedCount": {
+          "type": "integer"
+        },
+        "totalItems": {
+          "type": "integer"
+        },
+        "percent": {
+          "type": "integer"
+        },
+        "dateKey": {
+          "type": "string",
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "section",
+        "readCount",
+        "skippedCount",
+        "totalItems",
+        "percent",
+        "dateKey",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfileSettings" },
+      "description": "Owner-only user settings and preferences document."
+    },
+    "/users/{userId}/progress/{sectionId}": {
+      "schema": { "$ref": "#/entities/SectionProgress" },
+      "description": "Owner-only independent progress per Ruqyah section (quran or sunnah)."
+    },
+    "/users/{userId}/favorites/{itemId}": {
+      "schema": { "$ref": "#/entities/FavoriteItem" },
+      "description": "Owner-only saved favorite Ruqyah items."
+    },
+    "/users/{userId}/sessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/ReadingSessionRecord" },
+      "description": "Owner-only immutable reading session history records."
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "الرقية الشرعية",
+  "description": "تطبيق هادئ لقراءة الرقية الشرعية الكاملة من القرآن الكريم والسنة النبوية بأسلوب أنيق ومريح مع بطاقات ملونة وحفظ التقدم والمزامنة السحابية.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

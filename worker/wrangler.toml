@@ -1,0 +1,25 @@
+name = "ruqyah-push-worker"
+main = "src/index.ts"
+compatibility_date = "2026-04-01"
+
+[triggers]
+# Runs every minute to deliver morning/evening reminders in each device's local timezone
+crons = ["* * * * *"]
+
+[vars]
+FIREBASE_PROJECT_ID = "ruqayyah-abf99"
+# Comma-separated list of allowed frontend origins (no wildcard '*' on authenticated endpoints)
+ALLOWED_ORIGINS = "https://ruqayyah.afnan7va.workers.dev"
+# Contact URI required by VAPID (mailto:your-email@example.com or https://your-domain)
+VAPID_SUBJECT = "https://ruqayyah.afnan7va.workers.dev"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "ruqyah-push-db"
+# Replace with the database_id printed when you run: npx wrangler d1 create ruqyah-push-db
+database_id = "393eef27-b0e3-4a14-8b1f-d4e3242f2834"
+
+# DO NOT put VAPID_PRIVATE_KEY or VAPID_PUBLIC_KEY here!
+# Store them securely using Cloudflare Secrets:
+#   npx wrangler secret put VAPID_PUBLIC_KEY
+#   npx wrangler secret put VAPID_PRIVATE_KEY
