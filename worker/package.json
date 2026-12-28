@@ -1,0 +1,18 @@
+{
+  "name": "ruqyah-push-worker",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "db:migrate:local": "wrangler d1 execute ruqyah-push-db --local --file=./schema.sql",
+    "db:migrate:remote": "wrangler d1 execute ruqyah-push-db --remote --file=./schema.sql",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20260401.0",
+    "typescript": "^5.8.3",
+    "wrangler": "^4.20.0"
+  }
+}

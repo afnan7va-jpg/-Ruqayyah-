@@ -19,6 +19,11 @@ import {
   syncRemoveFavorite,
 } from './lib/firestoreSync';
 import {
+  getActivePushSubscription,
+  isPushSyncPending,
+  syncPushPreferencesWithWorker,
+} from './lib/pushNotifications';
+import {
   getInitialProgress,
   getOrCreateDeviceId,
   getTimeOfDayMode,
@@ -78,6 +83,9 @@ export default function App() {
   );
 
   const settingsSyncTimer = useRef<number | null>(null);
+  const pushSyncTimer = useRef<number | null>(null);
+  const latestSettingsRef = useRef<UserSettings>(settings);
+  latestSettingsRef.current = settings;
 
   // Initialize local device id and test Firestore connection on boot
   useEffect(() => {
@@ -134,8 +142,11 @@ export default function App() {
           setSettings((prev) => {
             const merged = { ...prev, ...remoteSettings };
             saveLocalSettings(merged);
+            void syncPushPreferencesWithWorker(nextUser, merged);
             return merged;
           });
+        } else if (isPushSyncPending()) {
+          void syncPushPreferencesWithWorker(nextUser, latestSettingsRef.current);
         }
         if (remoteQuran) {
           setQuranProgress((prev) => {
@@ -191,8 +202,28 @@ export default function App() {
     return () => unsub();
   }, []);
 
+  // Re-sync queued push preferences silently when the device comes back online
+  useEffect(() => {
+    const handleOnline = () => {
+      if (!authReady || !user) return;
+      void (async () => {
+        const sub = await getActivePushSubscription();
+        if (sub || isPushSyncPending()) {
+          await syncPushPreferencesWithWorker(user, latestSettingsRef.current);
+        }
+      })();
+    };
+    window.addEventListener('online', handleOnline);
+    return () => window.removeEventListener('online', handleOnline);
+  }, [authReady, user]);
+
   const updateSettings = useCallback(
     (patch: Partial<UserSettings>) => {
+      const touchesReminder =
+        'dailyReminderEnabled' in patch ||
+        'morningReminderTime' in patch ||
+        'eveningReminderTime' in patch;
+
       setSettings((prev) => {
         const next: UserSettings = { ...prev, ...patch };
         saveLocalSettings(next);
@@ -203,6 +234,13 @@ export default function App() {
               console.warn('Settings sync failed:', err),
             );
           }, 350);
+
+          if (touchesReminder) {
+            if (pushSyncTimer.current) window.clearTimeout(pushSyncTimer.current);
+            pushSyncTimer.current = window.setTimeout(() => {
+              void syncPushPreferencesWithWorker(user, next);
+            }, 350);
+          }
         }
         return next;
       });
@@ -562,6 +600,7 @@ export default function App() {
 
       {view === 'reminders' && (
         <RemindersView
+          user={user}
           settings={settings}
           onUpdateSettings={updateSettings}
           onBack={() => navigate('home')}
@@ -570,6 +609,7 @@ export default function App() {
 
       {view === 'settings' && (
         <SettingsView
+          user={user}
           settings={settings}
           onUpdateSettings={updateSettings}
           onNavigate={navigate}

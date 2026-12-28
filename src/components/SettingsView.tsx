@@ -12,11 +12,14 @@ import {
   Vibrate,
   Wind,
 } from 'lucide-react';
+import type { User } from 'firebase/auth';
 import { AppView, UserSettings } from '../types/app';
+import { PushNotificationRow } from './PushNotificationRow';
 import { PWAInstallButton } from './PWAInstallButton';
 import { formatArabicTime12, TimePickerSheet } from './ScrollTimePicker';
 
 interface SettingsViewProps {
+  user?: User | null;
   settings: UserSettings;
   onUpdateSettings: (patch: Partial<UserSettings>) => void;
   onNavigate?: (view: AppView) => void;
@@ -96,6 +99,7 @@ export function normalizeFontSize(size: number): number {
 }
 
 export const SettingsView: React.FC<SettingsViewProps> = ({
+  user = null,
   settings,
   onUpdateSettings,
   onBack,
@@ -260,6 +264,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 <ChevronLeft className="w-3.5 h-3.5 opacity-60" />
               </span>
             </button>
+
+            <PushNotificationRow
+              user={user}
+              settings={settings}
+              onUpdateSettings={onUpdateSettings}
+            />
           </div>
         </section>
 

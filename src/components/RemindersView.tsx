@@ -1,15 +1,19 @@
 import React, { useState } from 'react';
 import { Bell, ChevronLeft, ChevronRight, Moon, Sun } from 'lucide-react';
+import type { User } from 'firebase/auth';
 import { UserSettings } from '../types/app';
+import { PushNotificationRow } from './PushNotificationRow';
 import { formatArabicTime12, TimePickerSheet } from './ScrollTimePicker';
 
 interface RemindersViewProps {
+  user?: User | null;
   settings: UserSettings;
   onUpdateSettings: (patch: Partial<UserSettings>) => void;
   onBack: () => void;
 }
 
 export const RemindersView: React.FC<RemindersViewProps> = ({
+  user = null,
   settings,
   onUpdateSettings,
   onBack,
@@ -112,6 +116,12 @@ export const RemindersView: React.FC<RemindersViewProps> = ({
             <ChevronLeft className="w-3.5 h-3.5 opacity-60" />
           </span>
         </button>
+
+        <PushNotificationRow
+          user={user}
+          settings={settings}
+          onUpdateSettings={onUpdateSettings}
+        />
       </section>
 
       <TimePickerSheet
