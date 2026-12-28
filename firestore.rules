@@ -1,0 +1,256 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Hardened global helper primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTimeHHMM(val) {
+      return val is string && val.size() == 5 && val.matches('^([01][0-9]|2[0-3]):[0-5][0-9]$');
+    }
+
+    function isValidBoundedIdList(listData, maxLen) {
+      return listData is list && listData.size() <= maxLen && (listData.size() == 0 || (listData[0] is string && listData[0].size() <= 32));
+    }
+
+    function isValidUserSettings(data, userId) {
+      return data.keys().hasAll([
+          'ownerId',
+          'themeMode',
+          'dayNightOverride',
+          'fontSize',
+          'hapticsEnabled',
+          'reducedMotion',
+          'calmMode',
+          'dailyReminderEnabled',
+          'morningReminderTime',
+          'eveningReminderTime',
+          'quietHoursStart',
+          'quietHoursEnd',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId',
+          'displayName',
+          'themeMode',
+          'dayNightOverride',
+          'fontSize',
+          'hapticsEnabled',
+          'reducedMotion',
+          'calmMode',
+          'dailyReminderEnabled',
+          'morningReminderTime',
+          'eveningReminderTime',
+          'quietHoursStart',
+          'quietHoursEnd',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.ownerId is string && data.ownerId == request.auth.uid && data.ownerId == userId &&
+        (!('displayName' in data) || (data.displayName is string && data.displayName.size() <= 80)) &&
+        data.themeMode in ['light', 'dark', 'system'] &&
+        data.dayNightOverride in ['auto', 'morning', 'evening'] &&
+        data.fontSize is number && data.fontSize >= 20 && data.fontSize <= 38 &&
+        data.hapticsEnabled is bool &&
+        data.reducedMotion is bool &&
+        data.calmMode is bool &&
+        data.dailyReminderEnabled is bool &&
+        isValidTimeHHMM(data.morningReminderTime) &&
+        isValidTimeHHMM(data.eveningReminderTime) &&
+        isValidTimeHHMM(data.quietHoursStart) &&
+        isValidTimeHHMM(data.quietHoursEnd) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSectionProgress(data, userId, sectionId) {
+      return data.keys().hasAll([
+          'ownerId',
+          'section',
+          'currentIndex',
+          'completedIds',
+          'skippedIds',
+          'totalItems',
+          'isCompleted',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId',
+          'section',
+          'currentIndex',
+          'completedIds',
+          'skippedIds',
+          'totalItems',
+          'isCompleted',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.ownerId is string && data.ownerId == request.auth.uid && data.ownerId == userId &&
+        data.section in ['quran', 'sunnah'] && data.section == sectionId &&
+        data.currentIndex is int && data.currentIndex >= 0 && data.currentIndex <= 500 &&
+        isValidBoundedIdList(data.completedIds, 200) &&
+        isValidBoundedIdList(data.skippedIds, 200) &&
+        data.totalItems is int && data.totalItems >= 1 && data.totalItems <= 500 &&
+        data.isCompleted is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidFavoriteItem(data, userId, itemId) {
+      return data.keys().hasAll(['ownerId', 'itemId', 'section', 'createdAt']) &&
+        data.keys().hasOnly(['ownerId', 'itemId', 'section', 'createdAt']) &&
+        data.ownerId is string && data.ownerId == request.auth.uid && data.ownerId == userId &&
+        data.itemId is string && data.itemId == itemId && data.itemId.size() <= 32 && data.itemId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.section in ['quran', 'sunnah'] &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidSessionRecord(data, userId) {
+      return data.keys().hasAll([
+          'ownerId',
+          'section',
+          'readCount',
+          'skippedCount',
+          'totalItems',
+          'percent',
+          'dateKey',
+          'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId',
+          'section',
+          'readCount',
+          'skippedCount',
+          'totalItems',
+          'percent',
+          'dateKey',
+          'createdAt'
+        ]) &&
+        data.ownerId is string && data.ownerId == request.auth.uid && data.ownerId == userId &&
+        data.section in ['quran', 'sunnah'] &&
+        data.readCount is int && data.readCount >= 0 && data.readCount <= 500 &&
+        data.skippedCount is int && data.skippedCount >= 0 && data.skippedCount <= 500 &&
+        data.totalItems is int && data.totalItems >= 1 && data.totalItems <= 500 &&
+        data.percent is int && data.percent >= 0 && data.percent <= 100 &&
+        data.dateKey is string && data.dateKey.size() == 10 && data.dateKey.matches('^\\d{4}-\\d{2}-\\d{2}$') &&
+        data.createdAt is timestamp;
+    }
+
+    // Owner-only user settings document
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isValidId(userId) &&
+        isOwner(userId) &&
+        isValidUserSettings(incoming(), userId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(userId) &&
+        isOwner(userId) &&
+        isValidUserSettings(incoming(), userId) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName',
+          'themeMode',
+          'dayNightOverride',
+          'fontSize',
+          'hapticsEnabled',
+          'reducedMotion',
+          'calmMode',
+          'dailyReminderEnabled',
+          'morningReminderTime',
+          'eveningReminderTime',
+          'quietHoursStart',
+          'quietHoursEnd',
+          'updatedAt'
+        ]);
+      allow delete: if isValidId(userId) && isOwner(userId);
+
+      // Independent reading session progress per section ('quran' | 'sunnah')
+      match /progress/{sectionId} {
+        allow get: if isValidId(userId) && isValidId(sectionId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId) &&
+          isValidId(sectionId) &&
+          isOwner(userId) &&
+          isValidSectionProgress(incoming(), userId, sectionId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) &&
+          isValidId(sectionId) &&
+          isOwner(userId) &&
+          isValidSectionProgress(incoming(), userId, sectionId) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().section == existing().section &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'currentIndex',
+            'completedIds',
+            'skippedIds',
+            'totalItems',
+            'isCompleted',
+            'updatedAt'
+          ]);
+        allow delete: if isValidId(userId) && isValidId(sectionId) && isOwner(userId);
+      }
+
+      // Saved favorite Ruqyah items
+      match /favorites/{itemId} {
+        allow get: if isValidId(userId) && isValidId(itemId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId) &&
+          isValidId(itemId) &&
+          isOwner(userId) &&
+          isValidFavoriteItem(incoming(), userId, itemId) &&
+          incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if isValidId(userId) && isValidId(itemId) && isOwner(userId);
+      }
+
+      // Immutable reading session history records
+      match /sessions/{sessionId} {
+        allow get: if isValidId(userId) && isValidId(sessionId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId) &&
+          isValidId(sessionId) &&
+          isOwner(userId) &&
+          isValidSessionRecord(incoming(), userId) &&
+          incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if isValidId(userId) && isValidId(sessionId) && isOwner(userId);
+      }
+    }
+  }
+}

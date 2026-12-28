@@ -1,0 +1,325 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Primary Thmanyah typography declarations (supply licensed woff2 files in /public/fonts/ for pixel-exact glyphs) */
+@font-face {
+  font-family: "Thmanyah Serif Display";
+  src: local("Thmanyah Serif Display"), local("ThmanyahSerifDisplay-Bold");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Thmanyah Serif Display";
+  src: local("Thmanyah Serif Display Medium"), local("ThmanyahSerifDisplay-Medium");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Thmanyah Serif Display";
+  src: local("Thmanyah Serif Display Regular"), local("ThmanyahSerifDisplay-Regular");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Thmanyah Serif Text";
+  src: local("Thmanyah Serif Text"), local("ThmanyahSerifText-Regular");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Thmanyah Serif Text";
+  src: local("Thmanyah Serif Text Medium"), local("ThmanyahSerifText-Medium");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Thmanyah Serif Text";
+  src: local("Thmanyah Serif Text Bold"), local("ThmanyahSerifText-Bold");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Thmanyah Sans";
+  src: local("Thmanyah Sans"), local("ThmanyahSans-Regular");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Thmanyah Sans";
+  src: local("Thmanyah Sans Medium"), local("ThmanyahSans-Medium");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Thmanyah Sans";
+  src: local("Thmanyah Sans Bold"), local("ThmanyahSans-Bold");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  --bg-app: #FBFCFE;
+  --bg-card: #FFFFFF;
+  --bg-secondary: #F4F6FB;
+  --text-primary: #111520;
+  --text-secondary: #5D657A;
+  --border-subtle: rgba(20, 32, 60, 0.065);
+  --surface-glass: rgba(255, 255, 255, 0.88);
+
+  --font-display: "Thmanyah Serif Display", "Geeza Pro", "Times New Roman", serif;
+  --font-serif: "Thmanyah Serif Text", "Geeza Pro", "Traditional Arabic", Georgia, serif;
+  --font-sans: "Thmanyah Sans", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Geeza Pro", sans-serif;
+}
+
+.dark {
+  --bg-app: #000000;
+  --bg-card: #151519;
+  --bg-secondary: #222228;
+  --text-primary: #FFFFFF;
+  --text-secondary: #A1A6B4;
+  --border-subtle: rgba(255, 255, 255, 0.12);
+  --surface-glass: rgba(21, 21, 25, 0.82);
+}
+
+html {
+  background-color: var(--bg-app);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-size-adjust: 100%;
+  overflow-x: hidden;
+}
+
+body {
+  background-color: var(--bg-app);
+  color: var(--text-primary);
+  margin: 0;
+  min-height: 100dvh;
+  overflow-x: hidden;
+  transition: background-color 280ms ease, color 280ms ease;
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.font-serif-ar {
+  font-family: var(--font-serif);
+}
+
+.font-sans-ar {
+  font-family: var(--font-sans);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Safe area helpers */
+.pt-safe {
+  padding-top: max(env(safe-area-inset-top, 0px), 12px);
+}
+
+.pb-safe {
+  padding-bottom: max(env(safe-area-inset-bottom, 0px), 8px);
+}
+
+.pb-nav-safe {
+  padding-bottom: calc(max(env(safe-area-inset-bottom, 0px), 8px) + 84px);
+}
+
+/* Glass Quran / Sunnah Switch (matching iOS 2027 frosted glass style, rounded pill) */
+.section-glass-toggle {
+  width: 102px;
+  height: 48px;
+  border-radius: 9999px;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  padding: 4px;
+  cursor: pointer;
+  border: 1px solid rgba(255, 255, 255, 0.65);
+  box-shadow:
+    inset 0 2px 7px rgba(0, 0, 0, 0.08),
+    inset 0 -1px 2px rgba(255, 255, 255, 0.65),
+    0 8px 22px rgba(0, 0, 0, 0.07);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  transition: background 420ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 320ms ease,
+    box-shadow 320ms ease;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.section-glass-toggle[data-section="quran"] {
+  background: linear-gradient(135deg, rgba(235, 248, 224, 0.94) 0%, rgba(204, 224, 173, 0.9) 55%, rgba(190, 222, 218, 0.88) 100%);
+}
+
+.section-glass-toggle[data-section="sunnah"] {
+  background: linear-gradient(135deg, rgba(244, 236, 254, 0.94) 0%, rgba(236, 223, 247, 0.92) 55%, rgba(196, 158, 232, 0.72) 100%);
+}
+
+.dark .section-glass-toggle {
+  border-color: rgba(255, 255, 255, 0.22);
+  box-shadow:
+    inset 0 2px 8px rgba(0, 0, 0, 0.42),
+    inset 0 -1px 2px rgba(255, 255, 255, 0.14),
+    0 8px 22px rgba(0, 0, 0, 0.38);
+}
+
+.dark .section-glass-toggle[data-section="quran"] {
+  background: linear-gradient(135deg, rgba(37, 56, 36, 0.92) 0%, rgba(56, 82, 48, 0.88) 55%, rgba(44, 72, 66, 0.9) 100%);
+}
+
+.dark .section-glass-toggle[data-section="sunnah"] {
+  background: linear-gradient(135deg, rgba(52, 38, 72, 0.92) 0%, rgba(78, 54, 110, 0.88) 55%, rgba(102, 74, 138, 0.86) 100%);
+}
+
+.section-glass-knob {
+  width: 38px;
+  height: 38px;
+  border-radius: 9999px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  z-index: 2;
+  transition: transform 440ms cubic-bezier(0.34, 1.32, 0.64, 1),
+    background 360ms ease,
+    box-shadow 360ms ease,
+    color 280ms ease;
+}
+
+/* RTL: Quran sits on right (start), Sunnah slides left (end) */
+.section-glass-toggle[data-section="quran"] .section-glass-knob {
+  transform: translateX(0px);
+  background: linear-gradient(145deg, #FFFFFF 0%, #EFF7E7 62%, #CCE0AD 100%);
+  box-shadow:
+    0 3px 10px rgba(72, 120, 44, 0.28),
+    inset 0 1px 2px rgba(255, 255, 255, 0.95);
+  color: #1D451B;
+}
+
+.section-glass-toggle[data-section="sunnah"] .section-glass-knob {
+  transform: translateX(-54px);
+  background: linear-gradient(145deg, #FFFFFF 0%, #F4ECFE 62%, #D7C0F0 100%);
+  box-shadow:
+    0 3px 12px rgba(132, 92, 186, 0.34),
+    inset 0 1px 2px rgba(255, 255, 255, 0.92);
+  color: #3B1E66;
+}
+
+.section-glass-sheen {
+  position: absolute;
+  inset: 1px 5px auto 5px;
+  height: 44%;
+  border-radius: 9999px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.56) 0%, rgba(255, 255, 255, 0) 100%);
+  pointer-events: none;
+  z-index: 3;
+}
+
+/* Subtle glass tab bar */
+.ios-glass-bar {
+  background-color: var(--surface-glass);
+  backdrop-filter: saturate(180%) blur(20px);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  border-top: 1px solid var(--border-subtle);
+}
+
+/* Smooth reduced motion respect */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+.reduced-motion *,
+.reduced-motion *::before,
+.reduced-motion *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+}
+
+/* Soft fade-in utility */
+@keyframes calmFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-calm-in {
+  animation: calmFadeIn 320ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* Subtle scrollbar hiding for horizontal carousels & scroll wheel pickers */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.wheel-fade-mask {
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    transparent 0%,
+    rgba(0, 0, 0, 0.35) 18%,
+    #000000 38%,
+    #000000 62%,
+    rgba(0, 0, 0, 0.35) 82%,
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to bottom,
+    transparent 0%,
+    rgba(0, 0, 0, 0.35) 18%,
+    #000000 38%,
+    #000000 62%,
+    rgba(0, 0, 0, 0.35) 82%,
+    transparent 100%
+  );
+}
+
+/* Authentic hand-painted watercolor wash edge mask — zero blur, edge-hugging layered strokes & paper tooth */
+.watercolor-artwork {
+  -webkit-mask-image: url("/watercolor-wash-mask-lg.png");
+  mask-image: url("/watercolor-wash-mask-lg.png");
+  -webkit-mask-size: 100% 100%;
+  mask-size: 100% 100%;
+  -webkit-mask-position: center;
+  mask-position: center;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+}
+
+
