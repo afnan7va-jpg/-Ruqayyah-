@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { signInWithPopup, signInWithRedirect, User } from 'firebase/auth';
-import { BellOff, BellRing, Loader2, LogIn, Send } from 'lucide-react';
-import { auth, googleProvider } from '../lib/firebase';
+import type { User } from 'firebase/auth';
+import { BellOff, BellRing, Loader2, Send } from 'lucide-react';
 import {
   getActivePushSubscription,
   getNotificationPermission,
@@ -32,7 +31,7 @@ export const PushNotificationRow: React.FC<PushNotificationRowProps> = ({
     getNotificationPermission(),
   );
   const [isSubscribed, setIsSubscribed] = useState(false);
-  const [busy, setBusy] = useState<'login' | 'sub' | 'unsub' | 'test' | null>(null);
+  const [busy, setBusy] = useState<'sub' | 'unsub' | 'test' | null>(null);
   const [feedback, setFeedback] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
 
   useEffect(() => {
@@ -48,33 +47,7 @@ export const PushNotificationRow: React.FC<PushNotificationRowProps> = ({
     };
   }, [user]);
 
-  const handleSignIn = async () => {
-    setBusy('login');
-    setFeedback(null);
-    try {
-      await signInWithPopup(auth, googleProvider);
-    } catch (err) {
-      const code =
-        err && typeof err === 'object' && 'code' in err ? String((err as { code: unknown }).code) : '';
-      if (
-        code === 'auth/popup-blocked' ||
-        code === 'auth/operation-not-supported-in-this-environment'
-      ) {
-        try {
-          await signInWithRedirect(auth, googleProvider);
-          return;
-        } catch {
-          // Fall through to generic message
-        }
-      }
-      setFeedback({ kind: 'err', text: 'تعذر تسجيل الدخول. تأكد من السماح بالنوافذ وحاول مرة أخرى.' });
-    } finally {
-      setBusy(null);
-    }
-  };
-
   const handleSubscribe = async () => {
-    if (!user) return;
     setBusy('sub');
     setFeedback(null);
     try {
@@ -112,7 +85,6 @@ export const PushNotificationRow: React.FC<PushNotificationRowProps> = ({
   };
 
   const handleTest = async () => {
-    if (!user) return;
     setBusy('test');
     setFeedback(null);
     try {
@@ -166,21 +138,7 @@ export const PushNotificationRow: React.FC<PushNotificationRowProps> = ({
 
       {supported && workerConfigured && permission !== 'denied' && (
         <div className="flex flex-wrap items-center gap-2 pr-12">
-          {!user ? (
-            <button
-              type="button"
-              disabled={busy !== null}
-              onClick={handleSignIn}
-              className="h-9 px-4 rounded-full bg-[#E14C70]/12 dark:bg-[#E14C70]/22 text-[#C83559] dark:text-[#F07592] border border-[#E14C70]/25 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer active:scale-95 transition-transform disabled:opacity-60"
-            >
-              {busy === 'login' ? (
-                <Loader2 className="w-3.5 h-3.5 animate-spin" />
-              ) : (
-                <LogIn className="w-3.5 h-3.5" />
-              )}
-              <span>تسجيل الدخول لتفعيل الإشعارات</span>
-            </button>
-          ) : !isSubscribed ? (
+          {!isSubscribed ? (
             <button
               type="button"
               disabled={busy !== null}

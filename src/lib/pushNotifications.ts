@@ -1,9 +1,11 @@
-import type { User } from 'firebase/auth';
+import { signInAnonymously, User } from 'firebase/auth';
 import { UserSettings } from '../types/app';
+import { auth } from './firebase';
 import { getOrCreateDeviceId } from './storage';
 
 const PUSH_SYNC_PENDING_KEY = 'ruqyah_push_sync_pending_v1';
 const HHMM_REGEX = /^([01][0-9]|2[0-3]):[0-5][0-9]$/;
+let anonAuthPromise: Promise<User> | null = null;
 
 export const NOTIFICATION_TITLE = 'الرقية الشرعية';
 export const NOTIFICATION_BODY = 'حان وقت رقيتك، توكل على الله وابدأ.';
@@ -137,50 +139,51 @@ function safeHHMM(val: string, fallback: string): string {
   return HHMM_REGEX.test(val) ? val : fallback;
 }
 
+function getErrorCode(err: unknown): string {
+  if (err && typeof err === 'object' && 'code' in err) {
+    return String((err as { code: unknown }).code);
+  }
+  return '';
+}
+
 /**
- * Explicitly triggered by a user button click. Never called automatically on page load.
- * Requests Notification permission, subscribes via Web Push, and registers with Cloudflare Worker
- * using a verified Firebase ID Token.
+ * Ensures a valid Firebase Auth session exists (reusing an existing Google or anonymous
+ * session, or silently creating an anonymous account in the background without any login UI).
  */
-export async function subscribeAndSyncPush(
+export async function ensurePushAuthUser(currentUser?: User | null): Promise<User> {
+  if (currentUser) return currentUser;
+  if (auth.currentUser) return auth.currentUser;
+
+  if (!anonAuthPromise) {
+    anonAuthPromise = signInAnonymously(auth)
+      .then((cred) => cred.user)
+      .catch((err) => {
+        const code = getErrorCode(err);
+        if (code === 'auth/admin-restricted-operation' || code === 'auth/operation-not-allowed') {
+          throw new Error(
+            'يلزم تفعيل تسجيل الدخول المجهول (Anonymous) في إعدادات Firebase Authentication لتفعيل الإشعارات.',
+          );
+        }
+        throw new Error('تعذر إنشاء جلسة آمنة للجهاز لتفعيل الإشعارات. تحقق من الاتصال وحاول مجدداً.');
+      })
+      .finally(() => {
+        anonAuthPromise = null;
+      });
+  }
+  return anonAuthPromise;
+}
+
+/**
+ * Registers or rebinds an existing PushSubscription to the specified Firebase user UID
+ * on Cloudflare Worker D1 (prevents duplicates via UNIQUE endpoint conflict update).
+ */
+async function postSubscriptionToWorker(
+  baseUrl: string,
   user: User,
+  subscription: PushSubscription,
   settings: UserSettings,
-): Promise<PushSubscription> {
-  const baseUrl = getWorkerBaseUrl();
-  if (!baseUrl) {
-    throw new Error('لم يتم ضبط رابط خادم الإشعارات بعد.');
-  }
-  if (!isPushSupported()) {
-    throw new Error('المتصفح أو الجهاز الحالي لا يدعم إشعارات الويب.');
-  }
-
-  const permission = await Notification.requestPermission();
-  if (permission !== 'granted') {
-    throw new Error('تم رفض إذن الإشعارات من الجهاز.');
-  }
-
-  const [vapidPublicKey, reg, idToken] = await Promise.all([
-    resolveVapidPublicKey(),
-    getReadyServiceWorker(),
-    user.getIdToken(true),
-  ]);
-
-  const expectedKeyBytes = urlBase64ToUint8Array(vapidPublicKey);
-  let subscription = await reg.pushManager.getSubscription();
-  if (subscription?.options?.applicationServerKey) {
-    const existingKeyBytes = new Uint8Array(subscription.options.applicationServerKey);
-    if (!bytesEqual(existingKeyBytes, expectedKeyBytes)) {
-      await subscription.unsubscribe().catch(() => {});
-      subscription = null;
-    }
-  }
-  if (!subscription) {
-    subscription = await reg.pushManager.subscribe({
-      userVisibleOnly: true,
-      applicationServerKey: expectedKeyBytes,
-    });
-  }
-
+): Promise<void> {
+  const idToken = await user.getIdToken(true);
   const subJson = subscription.toJSON();
   const payload = {
     deviceId: getOrCreateDeviceId(),
@@ -212,13 +215,85 @@ export async function subscribeAndSyncPush(
   }
 
   if (res.status === 401) {
-    throw new Error('انتهت جلسة تسجيل الدخول. سجّل الدخول مرة أخرى ثم أعد المحاولة.');
+    throw new Error('تعذر التحقق من جلسة الجهاز. حاول مرة أخرى.');
   }
   if (!res.ok) {
     throw new Error('تعذر حفظ اشتراك الإشعارات على الخادم.');
   }
 
   setPushSyncPending(false);
+}
+
+/**
+ * Safely migrates/rebinds this device's existing PushSubscription when a user signs into
+ * a real account after using an anonymous session — preserving reminder times with zero duplicates.
+ */
+export async function resyncExistingSubscriptionToUser(
+  user: User,
+  settings: UserSettings,
+): Promise<boolean> {
+  const baseUrl = getWorkerBaseUrl();
+  if (!baseUrl || !isPushSupported()) return false;
+
+  const existingSub = await getActivePushSubscription();
+  if (!existingSub) return false;
+
+  try {
+    await postSubscriptionToWorker(baseUrl, user, existingSub, settings);
+    return true;
+  } catch {
+    setPushSyncPending(true);
+    return false;
+  }
+}
+
+/**
+ * Explicitly triggered by a user button click. Never called automatically on page load.
+ * Requests Notification permission synchronously inside the user gesture (iOS Safari requirement),
+ * ensures a verified Firebase session (anonymous in the background if signed out),
+ * subscribes via Web Push, and registers with Cloudflare Worker.
+ */
+export async function subscribeAndSyncPush(
+  user: User | null,
+  settings: UserSettings,
+): Promise<PushSubscription> {
+  const baseUrl = getWorkerBaseUrl();
+  if (!baseUrl) {
+    throw new Error('لم يتم ضبط رابط خادم الإشعارات بعد.');
+  }
+  if (!isPushSupported()) {
+    throw new Error('المتصفح أو الجهاز الحالي لا يدعم إشعارات الويب.');
+  }
+
+  // Must run BEFORE any await so iOS Safari treats it as a valid user gesture
+  const permission = await Notification.requestPermission();
+  if (permission !== 'granted') {
+    throw new Error('تم رفض إذن الإشعارات من الجهاز.');
+  }
+
+  const [vapidPublicKey, reg, authedUser] = await Promise.all([
+    resolveVapidPublicKey(),
+    getReadyServiceWorker(),
+    ensurePushAuthUser(user),
+  ]);
+
+  const expectedKeyBytes = urlBase64ToUint8Array(vapidPublicKey);
+  let subscription = await reg.pushManager.getSubscription();
+  if (subscription?.options?.applicationServerKey) {
+    const existingKeyBytes = new Uint8Array(subscription.options.applicationServerKey);
+    if (!bytesEqual(existingKeyBytes, expectedKeyBytes)) {
+      await subscription.unsubscribe().catch(() => {});
+      subscription = null;
+    }
+  }
+  if (!subscription) {
+    subscription = await reg.pushManager.subscribe({
+      userVisibleOnly: true,
+      applicationServerKey: expectedKeyBytes,
+    });
+  }
+
+  await postSubscriptionToWorker(baseUrl, authedUser, subscription, settings);
   return subscription;
 }
 
@@ -231,7 +306,10 @@ export async function syncPushPreferencesWithWorker(
   settings: UserSettings,
 ): Promise<boolean> {
   const baseUrl = getWorkerBaseUrl();
-  if (!baseUrl || !user) return false;
+  if (!baseUrl) return false;
+
+  const activeUser = user || auth.currentUser;
+  if (!activeUser) return false;
 
   if (typeof navigator !== 'undefined' && !navigator.onLine) {
     setPushSyncPending(true);
@@ -239,7 +317,7 @@ export async function syncPushPreferencesWithWorker(
   }
 
   try {
-    const idToken = await user.getIdToken();
+    const idToken = await activeUser.getIdToken();
     const res = await fetch(`${baseUrl}/api/push/preferences`, {
       method: 'PATCH',
       headers: {
@@ -280,10 +358,11 @@ export async function unsubscribeAndSyncPush(user: User | null): Promise<void> {
   }
 
   const baseUrl = getWorkerBaseUrl();
-  if (!baseUrl || !user) return;
+  const activeUser = user || auth.currentUser;
+  if (!baseUrl || !activeUser) return;
 
   try {
-    const idToken = await user.getIdToken();
+    const idToken = await activeUser.getIdToken();
     await fetch(`${baseUrl}/api/push/unsubscribe`, {
       method: 'DELETE',
       headers: {
@@ -308,12 +387,13 @@ export interface TestPushResponse {
   lastStatus?: number | null;
 }
 
-export async function sendTestPush(user: User): Promise<TestPushResponse> {
+export async function sendTestPush(user: User | null): Promise<TestPushResponse> {
   const baseUrl = getWorkerBaseUrl();
   if (!baseUrl) {
     throw new Error('لم يتم ضبط رابط خادم الإشعارات بعد.');
   }
-  const idToken = await user.getIdToken();
+  const authedUser = await ensurePushAuthUser(user);
+  const idToken = await authedUser.getIdToken();
   let res: Response;
   try {
     res = await fetch(`${baseUrl}/api/push/test`, {
@@ -329,7 +409,7 @@ export async function sendTestPush(user: User): Promise<TestPushResponse> {
   }
 
   if (res.status === 401) {
-    throw new Error('انتهت جلسة تسجيل الدخول. سجّل الدخول مرة أخرى.');
+    throw new Error('تعذر التحقق من جلسة الجهاز. حاول مرة أخرى.');
   }
   if (res.status === 404) {
     throw new Error('لا يوجد اشتراك مسجّل لهذا الجهاز بعد. اضغط «تفعيل إشعارات هذا الجهاز» أولاً.');

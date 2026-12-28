@@ -19,8 +19,11 @@ import {
   syncRemoveFavorite,
 } from './lib/firestoreSync';
 import {
+  ensurePushAuthUser,
   getActivePushSubscription,
   isPushSyncPending,
+  isPushWorkerConfigured,
+  resyncExistingSubscriptionToUser,
   syncPushPreferencesWithWorker,
 } from './lib/pushNotifications';
 import {
@@ -84,6 +87,8 @@ export default function App() {
 
   const settingsSyncTimer = useRef<number | null>(null);
   const pushSyncTimer = useRef<number | null>(null);
+  const anonBootAttemptedRef = useRef<boolean>(false);
+  const prevWasAnonRef = useRef<boolean>(false);
   const latestSettingsRef = useRef<UserSettings>(settings);
   latestSettingsRef.current = settings;
 
@@ -122,12 +127,38 @@ export default function App() {
     root.classList.toggle('reduced-motion', settings.reducedMotion);
   }, [isDark, settings.reducedMotion]);
 
-  // Subscribe to Firebase Auth & hydrate remote data when signed in
+  // Subscribe to Firebase Auth, silently create an anonymous session if signed out,
+  // hydrate Firestore only for verified real accounts, and rebind existing push subscriptions
+  // cleanly when transitioning from an anonymous UID to a real account.
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, async (nextUser) => {
       setUser(nextUser);
       setAuthReady(true);
-      if (!nextUser) return;
+
+      if (!nextUser) {
+        if (
+          !anonBootAttemptedRef.current &&
+          isPushWorkerConfigured() &&
+          (typeof navigator === 'undefined' || navigator.onLine)
+        ) {
+          anonBootAttemptedRef.current = true;
+          void ensurePushAuthUser(null).catch(() => {
+            // Silent on boot: app stays fully usable offline and retries on user button click
+          });
+        }
+        return;
+      }
+
+      if (nextUser.isAnonymous) {
+        prevWasAnonRef.current = true;
+        if (isPushSyncPending()) {
+          void syncPushPreferencesWithWorker(nextUser, latestSettingsRef.current);
+        }
+        return;
+      }
+
+      const upgradedFromAnon = prevWasAnonRef.current;
+      prevWasAnonRef.current = false;
 
       try {
         const [remoteSettings, remoteQuran, remoteSunnah, remoteFavs, remoteSessions] =
@@ -139,16 +170,26 @@ export default function App() {
             fetchRemoteSessions(nextUser.uid),
           ]);
 
+        let effectiveSettings = latestSettingsRef.current;
         if (remoteSettings) {
+          effectiveSettings = { ...latestSettingsRef.current, ...remoteSettings };
           setSettings((prev) => {
             const merged = { ...prev, ...remoteSettings };
             saveLocalSettings(merged);
-            void syncPushPreferencesWithWorker(nextUser, merged);
             return merged;
           });
-        } else if (isPushSyncPending()) {
-          void syncPushPreferencesWithWorker(nextUser, latestSettingsRef.current);
         }
+
+        if (upgradedFromAnon) {
+          // Rebind existing device endpoint from anonymous UID -> real account UID with zero duplicates
+          const rebound = await resyncExistingSubscriptionToUser(nextUser, effectiveSettings);
+          if (!rebound && isPushSyncPending()) {
+            void syncPushPreferencesWithWorker(nextUser, effectiveSettings);
+          }
+        } else if (remoteSettings || isPushSyncPending()) {
+          void syncPushPreferencesWithWorker(nextUser, effectiveSettings);
+        }
+
         if (remoteQuran) {
           setQuranProgress((prev) => {
             const merged: SectionProgressState = {
@@ -229,12 +270,14 @@ export default function App() {
         const next: UserSettings = { ...prev, ...patch };
         saveLocalSettings(next);
         if (authReady && user) {
-          if (settingsSyncTimer.current) window.clearTimeout(settingsSyncTimer.current);
-          settingsSyncTimer.current = window.setTimeout(() => {
-            syncRemoteSettings(user.uid, next, user.displayName).catch((err) =>
-              console.warn('Settings sync failed:', err),
-            );
-          }, 350);
+          if (!user.isAnonymous) {
+            if (settingsSyncTimer.current) window.clearTimeout(settingsSyncTimer.current);
+            settingsSyncTimer.current = window.setTimeout(() => {
+              syncRemoteSettings(user.uid, next, user.displayName).catch((err) =>
+                console.warn('Settings sync failed:', err),
+              );
+            }, 350);
+          }
 
           if (touchesReminder) {
             if (pushSyncTimer.current) window.clearTimeout(pushSyncTimer.current);
@@ -255,7 +298,7 @@ export default function App() {
       if (next.section === 'quran') setQuranProgress(next);
       else setSunnahProgress(next);
 
-      if (authReady && user) {
+      if (authReady && user && !user.isAnonymous) {
         syncRemoteProgress(user.uid, next).catch((err) =>
           console.warn('Progress sync failed:', err),
         );
@@ -318,7 +361,7 @@ export default function App() {
         saveLocalHistory(next);
         return next;
       });
-      if (authReady && user) {
+      if (authReady && user && !user.isAnonymous) {
         syncAddSession(user.uid, logEntry).catch((err) =>
           console.warn('Session log sync failed:', err),
         );
@@ -432,7 +475,7 @@ export default function App() {
         const exists = prev.includes(itemId);
         const next = exists ? prev.filter((id) => id !== itemId) : [...prev, itemId];
         saveLocalFavorites(next);
-        if (authReady && user) {
+        if (authReady && user && !user.isAnonymous) {
           const op = exists
             ? syncRemoveFavorite(user.uid, itemId)
             : syncAddFavorite(user.uid, itemId, section);
