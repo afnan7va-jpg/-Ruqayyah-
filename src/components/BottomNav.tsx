@@ -25,8 +25,14 @@ export const BottomNav: React.FC<BottomNavProps> = ({
     active: boolean;
   }[] = [
     {
+      id: 'guidance',
+      label: 'الإرشادات',
+      icon: <Compass className="w-[22px] h-[22px]" strokeWidth={activeView === 'guidance' ? 2.2 : 1.7} />,
+      active: activeView === 'guidance',
+    },
+    {
       id: 'home',
-      label: 'الرئيسية',
+      label: 'الرقية',
       icon: (
         <img
           src="/flower-icon.png"
@@ -40,12 +46,6 @@ export const BottomNav: React.FC<BottomNavProps> = ({
         />
       ),
       active: isHomeActive,
-    },
-    {
-      id: 'guidance',
-      label: 'الإرشادات',
-      icon: <Compass className="w-[22px] h-[22px]" strokeWidth={activeView === 'guidance' ? 2.2 : 1.7} />,
-      active: activeView === 'guidance',
     },
     {
       id: 'settings',

@@ -124,7 +124,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           className="min-h-[40px] px-4 rounded-full bg-[var(--bg-card)] border border-[var(--border-subtle)] inline-flex items-center gap-1.5 text-sm font-medium text-[var(--text-primary)] active:scale-95 transition-transform cursor-pointer"
         >
           <ChevronRight className="w-4 h-4" />
-          <span>الرئيسية</span>
+          <span>الرقية</span>
         </button>
         <h1 className="font-display text-[32px] sm:text-[36px] font-bold leading-tight text-[var(--text-primary)]">
           الإعدادات

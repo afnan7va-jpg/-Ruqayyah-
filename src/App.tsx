@@ -64,7 +64,7 @@ import { SettingsView } from './components/SettingsView';
 
 export default function App() {
   const [showOnboarding, setShowOnboarding] = useState<boolean>(true);
-  const [view, setView] = useState<AppView>('home');
+  const [view, setView] = useState<AppView>('guidance');
   const [activeSection, setActiveSection] = useState<RuqyahSection>(() => loadActiveSection());
   const [settings, setSettings] = useState<UserSettings>(() => loadLocalSettings());
   const [quranProgress, setQuranProgress] = useState<SectionProgressState>(() =>

@@ -3,7 +3,6 @@ import {
   BookOpen,
   CalendarDays,
   ChevronDown,
-  ChevronRight,
   Compass,
   Droplets,
   Hand,
@@ -231,15 +230,6 @@ export const GuidanceView: React.FC<GuidanceViewProps> = ({ onBack }) => {
       />
 
       <header className="relative z-10 pt-4 pb-7 space-y-3.5">
-        <button
-          type="button"
-          onClick={onBack}
-          className="min-h-[40px] px-4 rounded-full bg-[var(--surface-glass)] backdrop-blur-xl border border-[var(--border-subtle)] inline-flex items-center gap-1.5 text-sm font-medium text-[var(--text-primary)] active:scale-95 transition-transform cursor-pointer"
-        >
-          <ChevronRight className="w-4 h-4" />
-          <span>الرئيسية</span>
-        </button>
-
         <div className="space-y-2 pt-1">
           <h1 className="font-display text-[32px] sm:text-[38px] font-bold tracking-tight leading-[1.2] text-[var(--text-primary)]">
             إرشادات الرقية

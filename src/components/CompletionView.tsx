@@ -148,7 +148,7 @@ export const CompletionView: React.FC<CompletionViewProps> = ({
             className="w-full h-[54px] rounded-full bg-gradient-to-l from-[#3D63DF] via-[#5384EC] to-[#6DA6F0] dark:from-white dark:via-white dark:to-white text-white dark:text-[#111520] text-[15px] font-bold inline-flex items-center justify-center gap-2 whitespace-nowrap active:scale-[0.98] transition-transform cursor-pointer shadow-[0_10px_26px_rgba(77,111,244,0.28)] dark:shadow-none"
           >
             <Home className="w-[18px] h-[18px]" strokeWidth={2.1} />
-            <span>العودة للرئيسية</span>
+            <span>العودة للرقية</span>
           </button>
 
           <button

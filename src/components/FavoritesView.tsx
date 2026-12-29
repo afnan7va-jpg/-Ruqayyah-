@@ -27,7 +27,7 @@ export const FavoritesView: React.FC<FavoritesViewProps> = ({
           className="min-h-[40px] -mr-2 px-2 inline-flex items-center gap-1 text-sm font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
         >
           <ChevronRight className="w-4 h-4" />
-          <span>الرئيسية</span>
+          <span>الرقية</span>
         </button>
         <h1 className="font-display text-3xl font-bold text-[var(--text-primary)]">المفضلة</h1>
         <p className="text-sm text-[var(--text-secondary)]">
